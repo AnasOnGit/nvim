@@ -1,9 +1,9 @@
 local treesitter = require("nvim-treesitter")
 
 local ensure_installed = {
-    "go", "rust", "typescript", "javascript", "tsx",
-    "html", "css", "json", "bash", "zsh",
-    "http", "dockerfile", "python"
+	"python", "htmldjango", "typescript", "javascript", "tsx", "angular",
+	"dart", "html", "css", "scss", "json", "yaml", "lua", "bash",
+	"dockerfile", "markdown", "markdown_inline",
 }
 
 treesitter.install(ensure_installed)

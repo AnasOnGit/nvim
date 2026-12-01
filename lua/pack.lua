@@ -1,8 +1,16 @@
+-- vim.pack ignores `build`, so compile telescope-fzf-native on install/update
+vim.api.nvim_create_autocmd("PackChanged", {
+	callback = function(ev)
+		if ev.data.spec.name == "telescope-fzf-native.nvim" and ev.data.kind ~= "delete" then
+			vim.system({ "make" }, { cwd = ev.data.path })
+		end
+	end,
+})
+
 vim.pack.add({
-	"https://github.com/bluz71/vim-moonfly-colors",
 	"https://github.com/nvim-mini/mini.nvim",
 	"https://github.com/rafamadriz/friendly-snippets",
-	{ src = "https://github.com/nvim-treesitter/nvim-treesitter", branch = "main" },
+	"https://github.com/nvim-treesitter/nvim-treesitter",
 	"https://github.com/neovim/nvim-lspconfig",
 	"https://github.com/mason-org/mason.nvim",
 	"https://github.com/tpope/vim-fugitive",
@@ -14,47 +22,57 @@ vim.pack.add({
 	"https://github.com/sindrets/diffview.nvim",
 	"https://github.com/kevinhwang91/promise-async",
 	"https://github.com/kevinhwang91/nvim-ufo",
-	{ src = "https://github.com/nvim-mini/mini.pairs", version = "stable" },
-	"https://github.com/nvim-lua/plenary.nvim",
-	"https://github.com/hrsh7th/nvim-cmp",
-	"https://github.com/Exafunction/windsurf.nvim",
 	"https://github.com/stevearc/conform.nvim",
 	"https://github.com/MunifTanjim/nui.nvim",
 	"https://github.com/rcarriga/nvim-notify",
 	"https://github.com/folke/noice.nvim",
-	{ src = "https://github.com/nvim-telescope/telescope.nvim", branch = "0.1.x" },
-	{ src = "https://github.com/nvim-telescope/telescope-fzf-native.nvim", build = "make" },
+	"https://github.com/nvim-telescope/telescope.nvim",
+	"https://github.com/nvim-telescope/telescope-fzf-native.nvim",
 	"https://github.com/nvim-telescope/telescope-ui-select.nvim",
-	"https://github.com/nvim-tree/nvim-web-devicons",
 	"https://github.com/folke/todo-comments.nvim",
 })
 
+-- icons: mini.icons also stands in for nvim-web-devicons (telescope, diffview)
+require("mini.icons").setup({ style = "glyph" })
+MiniIcons.mock_nvim_web_devicons()
+
 -- mini files ----
 local MiniFiles = require("mini.files")
-MiniFiles.setup(
-	--     mappings = {
-	--         go_in = "<CR>",
-	--         go_in_plus = "L",
-	--         go_out = "_",
-	--         go_out_plus = "H",
-	--     },
-)
+MiniFiles.setup({
+	content = {
+		prefix = function(fs_entry)
+			local MiniIcons = require("mini.icons")
+			local icon, hl = MiniIcons.get("file", fs_entry.name)
+
+			if fs_entry.fs_type == "directory" then
+				icon, hl = MiniIcons.get("directory", fs_entry.name)
+			end
+
+			return icon .. " ", hl
+		end,
+	},
+})
+-- MiniFiles.setup(
+--     mappings = {
+--         go_in = "<CR>",
+--         go_in_plus = "L",
+--         go_out = "_",
+--         go_out_plus = "H",
+--     },
+-- )
 
 vim.keymap.set("n", "-", "<cmd>lua MiniFiles.open()<CR>", { desc = "Toggle mini file explorer" })
 vim.keymap.set("n", "<leader>-", function()
 	MiniFiles.open(vim.api.nvim_buf_get_name(0), false)
 	MiniFiles.reveal_cwd()
 end, { desc = "Toggle into currently opened file" })
-
----- mini notify ----
-require("mini.notify").setup({
-	-- only show messages
-	content = {
-		format = function(notif)
-			return notif.msg
-		end,
-	},
-})
+-- VS Code Cmd+B / Cmd+Shift+E: toggle explorer at the current file
+vim.keymap.set("n", "<leader>e", function()
+	if not MiniFiles.close() then
+		local path = vim.api.nvim_buf_get_name(0)
+		MiniFiles.open(vim.uv.fs_stat(path) and path or nil)
+	end
+end, { desc = "Explorer (toggle)" })
 
 --- mini cmdline completion ---
 require("mini.cmdline").setup({
@@ -73,30 +91,6 @@ require("mini.surround").setup()
 -- | `sn` | Update n_lines |
 -- | `l` / `n` | as suffix for prev/next |
 
---- mini picker ---
-local MiniPick = require("mini.pick")
-local MiniExtra = require("mini.extra")
-MiniPick.setup()
-MiniExtra.setup()
-
--- keymaps
-vim.keymap.set("n", "<leader>pf", function()
-	MiniPick.builtin.files()
-end, { desc = "Mini File Picker" })
-vim.keymap.set("n", "<leader>ps", function()
-	MiniPick.builtin.grep({ pattern = vim.fn.expand("<cword>") })
-end, { desc = "Grep word/Search word" })
-vim.keymap.set("n", "<leader>vh", function()
-	MiniPick.builtin.help()
-end, { desc = "Mini Help" })
-
-vim.keymap.set("n", "<leader>xx", function()
-	MiniExtra.pickers.diagnostic()
-end, { desc = "Mini Picker Diagnostics" })
-vim.keymap.set("n", "<leader>pk", function()
-	MiniExtra.pickers.keymaps()
-end, { desc = "Search keymaps" })
-
 --- mini completions ---
 require("mini.completion").setup({
 	lsp_completion = {
@@ -113,14 +107,8 @@ MiniSnippets.setup({
 })
 MiniSnippets.start_lsp_server({ match = false })
 
---- mini diff and fugitive ---
-local MiniDiff = require("mini.diff")
-MiniDiff.setup({
-	source = MiniDiff.gen_source.git({ index = false }),
-})
-
+--- fugitive ---
 vim.keymap.set("n", "<leader>gg", "<cmd>tabnew | Git | only<cr>", { desc = "Fugitive Full Page New Tab" })
-vim.keymap.set("n", "<leader>gd", "<cmd>Gvdiffsplit<CR>", { desc = "Git diff split" })
 
 -- newscroll --
 require("neoscroll").setup({
@@ -194,9 +182,9 @@ require("startup").setup({
 		title = "Commands",
 		-- margin = 5,
 		content = {
-			{ " Find File", "lua MiniPick.builtin.files()", "<leader>pf" },
-			{ " Recent Files", "lua require('mini.extra').pickers.oldfiles()", "<leader>pr" },
-			{ " Grep", "lua MiniPick.builtin.grep({})", "<leader>ps" },
+			{ " Find File", "Telescope find_files", "<leader>sf" },
+			{ " Recent Files", "Telescope oldfiles", "<leader>s." },
+			{ " Grep", "Telescope live_grep", "<leader>sg" },
 			{ " New File", "enew", "e" },
 			{ " Quit", "quit", "q" },
 		},
@@ -469,87 +457,33 @@ require("ufo").setup({
 
 -- mini-pairs
 require("mini.pairs").setup()
--- windsurf
-require("codeium").setup()
 
--- conform.nvim
+-- conform.nvim — formats like VS Code:
+--   Python: autopep8 --max-line-length 120 --experimental (your VS Code autopep8.args)
+--   Web: Prettier using the project's own .prettierrc (like the Prettier extension);
+--        skipped where a project has no Prettier config, so it never reformats foreign code
+--   Dart: `dart format` through the Dart LSP (manual <leader>f only, like VS Code)
+local prettier_fts = {
+	"javascript", "javascriptreact", "typescript", "typescriptreact",
+	"html", "css", "scss", "less", "json", "jsonc", "yaml", "markdown", "graphql",
+}
+local formatters_by_ft = { lua = { "stylua" }, python = { "autopep8" } }
+for _, ft in ipairs(prettier_fts) do
+	formatters_by_ft[ft] = { "prettier" }
+end
+
 require("conform").setup({
 	notify_on_error = false,
-	format_on_save = function(bufnr)
-		local disable_filetypes = { c = true, cpp = true }
-		return {
-			timeout_ms = 500,
-			lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
-		}
-	end,
-	formatters_by_ft = {
-		lua = { "stylua" },
-		proto = { "buf" },
-		python = { "autopep8" },
-		go = { "gofumpt", "golines", "goimports-reviser" },
-		css = { "prettier" },
-		graphql = { "prettier" },
-		html = { "prettier" },
-		javascript = { "prettier" },
-		javascriptreact = { "prettier" },
-		json = { "prettier" },
-		less = { "prettier" },
-		markdown = { "prettier" },
-		scss = { "prettier" },
-		typescript = { "prettier" },
-		typescriptreact = { "prettier" },
-		yaml = { "prettier" },
-	},
+	formatters_by_ft = formatters_by_ft,
+	format_on_save = { timeout_ms = 2000, lsp_format = "never" },
 	formatters = {
-		prettier = {
-			command = "prettier",
-			prepend_args = function(ctx)
-				local root_dir = vim.fn.getcwd()
-				local prettier_config = vim.fn.glob(root_dir .. "/.prettierrc*")
-				if prettier_config ~= "" then
-					return { "--config", prettier_config }
-				else
-					return {
-						"--arrow-parens=always",
-						"--bracket-spacing",
-						"--end-of-line=lf",
-						"--html-whitespace-sensitivity=css",
-						"--insert-pragma=false",
-						"--single-attribute-per-line=false",
-						"--bracket-same-line=false",
-						"--jsx-bracket-same-line=false",
-						"--jsx-single-quote=false",
-						"--print-width=80",
-						"--prose-wrap=preserve",
-						"--quote-props=as-needed",
-						"--require-pragma=false",
-						"--no-semi=false",
-						"--single-quote=false",
-						"--tab-width=2",
-						"--trailing-comma=es5",
-						"--use-tabs",
-						"--embedded-language-formatting=auto",
-						"--vue-indent-script-and-style=false",
-					}
-				end
-			end,
-		},
-		autopep8 = {
-			prepend_args = {
-				"--max-line-length=120",
-				"--experimental",
-			},
-		},
-		golines = {
-			prepend_args = {
-				"--max-len=120",
-			},
-		},
+		prettier = { require_cwd = true },
+		autopep8 = { prepend_args = { "--max-line-length=120", "--experimental" } },
 	},
 })
 
 vim.keymap.set("", "<leader>f", function()
-	require("conform").format({ async = true, lsp_fallback = true })
+	require("conform").format({ async = true, lsp_format = "fallback" })
 end, { desc = "[F]ormat buffer" })
 
 -- nvim-notify (must be setup before noice)
@@ -570,7 +504,6 @@ require("noice").setup({
 		override = {
 			["vim.lsp.util.convert_input_to_markdown_lines"] = true,
 			["vim.lsp.util.stylize_markdown"] = true,
-			["cmp.entry.get_documentation"] = true,
 		},
 	},
 	presets = {
@@ -617,13 +550,11 @@ require("telescope").setup({
 	pickers = {
 		live_grep = {
 			file_ignore_patterns = { "node_modules", ".git/", ".venv", "static/", "staticfiles/", "dist/", "www/" },
-			no_ignore = true,
 			hidden = true,
 		},
 		find_files = {
 			file_ignore_patterns = { "node_modules", ".git/", ".venv", "static/", "staticfiles/", "dist/", "www/" },
 			hidden = true,
-			no_ignore = true,
 		},
 	},
 	extensions = {
@@ -635,7 +566,6 @@ require("telescope").setup({
 
 pcall(require("telescope").load_extension, "fzf")
 pcall(require("telescope").load_extension, "ui-select")
-pcall(require("telescope").load_extension, "harpoon")
 
 local builtin = require("telescope.builtin")
 
@@ -645,7 +575,11 @@ vim.keymap.set("n", "gr", require("telescope.builtin").lsp_references, { desc = 
 vim.keymap.set("n", "<leader>sh", builtin.help_tags, { desc = "[S]earch [H]elp" })
 vim.keymap.set("n", "<leader>sk", builtin.keymaps, { desc = "[S]earch [K]eymaps" })
 vim.keymap.set("n", "<leader>sf", builtin.find_files, { desc = "[S]earch [F]iles" })
-vim.keymap.set("n", "<C-p>", builtin.git_files, { desc = "Search Git Files" })
+vim.keymap.set("n", "<C-p>", builtin.find_files, { desc = "Quick open file (VS Code Cmd+P)" })
+vim.keymap.set("n", "<leader>sc", builtin.commands, { desc = "[S]earch [C]ommands (VS Code Cmd+Shift+P)" })
+vim.keymap.set("n", "<leader>so", builtin.lsp_document_symbols, { desc = "[S]earch symbols in file (Cmd+Shift+O)" })
+vim.keymap.set("n", "<leader>sS", builtin.lsp_dynamic_workspace_symbols, { desc = "[S]earch workspace [S]ymbols (Cmd+T)" })
+vim.keymap.set("n", "<leader>gs", builtin.git_status, { desc = "Git changed files (Source Control)" })
 vim.keymap.set("n", "<leader>ss", builtin.builtin, { desc = "[S]earch [S]elect Telescope" })
 vim.keymap.set("n", "<leader>sw", builtin.grep_string, { desc = "[S]earch current [W]ord" })
 vim.keymap.set("n", "<leader>sg", builtin.live_grep, { desc = "[S]earch by [G]rep" })
@@ -653,7 +587,6 @@ vim.keymap.set("n", "<leader>sd", builtin.diagnostics, { desc = "[S]earch [D]iag
 vim.keymap.set("n", "<leader>sr", builtin.resume, { desc = "[S]earch [R]esume" })
 vim.keymap.set("n", "<leader>s.", builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
 vim.keymap.set("n", "<leader><leader>", builtin.buffers, { desc = "[ ] Find existing buffers" })
-vim.keymap.set("n", "<leader>sm", ":Telescope harpoon marks<CR>", { desc = "[S]earch harpoon [M]arks" })
 vim.keymap.set("n", "<tab>", ":cnext<CR>", { desc = "Go to next qlist item" })
 vim.keymap.set("n", "<A-tab>", ":cprev<CR>", { desc = "Go to previous qlist item" })
 vim.keymap.set("n", "<leader>/", function()
